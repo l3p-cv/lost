@@ -4,7 +4,6 @@ import { useTranslation } from 'react-i18next'
 import { CAlert, CButton, CButtonGroup, CDropdown, CDropdownItem, CDropdownMenu, CDropdownToggle, CTooltip } from '@coreui/react'
 import {
   faBan,
-  faCheckDouble,
   faEye,
   faEyeSlash,
   faMagnifyingGlassMinus,
@@ -12,7 +11,6 @@ import {
   faSearch,
   faSearchMinus,
   faSearchPlus,
-  faSquareCheck,
   faSquareCheck as faSquareCheckSolid,
 } from '@fortawesome/free-solid-svg-icons'
 import { faSquareCheck as faSquareCheckOutline } from '@fortawesome/free-regular-svg-icons'
@@ -136,7 +134,7 @@ const ReviewRiA = ({ annotaskId, datasetId, viewSwitch, onActiveImageChange, act
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set())
   // annotask-level selections from the section headers — junking these spans pages
   const [selectedAnnotaskIds, setSelectedAnnotaskIds] = useState<Set<number>>(new Set())
-  const { mutate: bulkJunk } = useBulkImageJunk()
+  const { mutateAsync: bulkJunkAsync } = useBulkImageJunk()
 
   const sectionAllSelected = (annotaskId: number) => {
     if (selectedAnnotaskIds.has(annotaskId)) return true
@@ -237,23 +235,19 @@ const ReviewRiA = ({ annotaskId, datasetId, viewSwitch, onActiveImageChange, act
     hasJunkTargets &&
     cellSelectedItems.every((item) => item.isJunk) &&
     headerTargets.every((t) => t.items.every((item) => item.isJunk))
-  const hasSelection = selectedIds.size > 0 || selectedAnnotaskIds.size > 0
 
-  const handleJunkSelection = () => {
-    if (!hasJunkTargets) return
+  // junk bulk in flight — disables the button (no double-fire) and spins its icon
+  const [isJunking, setIsJunking] = useState(false)
+
+  const handleJunkSelection = async () => {
+    if (!hasJunkTargets || isJunking) return
     const isJunk = !allTargetsJunked
-    const onDone = () => {
-      setSelectedIds(new Set())
-      setSelectedAnnotaskIds(new Set())
-      void refetchImageList()
-    }
+    setIsJunking(true)
+
     // header selections — the whole annotask, spans pages
-    for (const t of headerTargets) {
-      bulkJunk(
-        { imageIds: t.items.map((i) => i.imageId), annoTaskId: t.annotaskId, isJunk },
-        { onSuccess: onDone },
-      )
-    }
+    const requests = headerTargets.map((t) =>
+      bulkJunkAsync({ imageIds: t.items.map((i) => i.imageId), annoTaskId: t.annotaskId, isJunk }),
+    )
     // cell selections — page-scoped, one bulk call per annotask
     const byTask = new Map<number, number[]>()
     for (const item of cellSelectedItems) {
@@ -261,8 +255,18 @@ const ReviewRiA = ({ annotaskId, datasetId, viewSwitch, onActiveImageChange, act
       byTask.set(atId, [...(byTask.get(atId) ?? []), item.imageId])
     }
     for (const [atId, imageIds] of byTask) {
-      bulkJunk({ imageIds, annoTaskId: atId, isJunk }, { onSuccess: onDone })
+      requests.push(bulkJunkAsync({ imageIds, annoTaskId: atId, isJunk }))
     }
+
+    // allSettled, NOT all — one failed call must not skip the final refresh.
+    // per-call failures already toast via the hook-level onError in useBulkImageJunk.
+    await Promise.allSettled(requests)
+
+    setIsJunking(false)
+    setSelectedIds(new Set())
+    setSelectedAnnotaskIds(new Set())
+    // exactly ONE list refetch after every commit is in — one atomic grid update
+    void refetchImageList()
   }
 
   // page-sync — jump to the page containing the reviewed image.
@@ -375,17 +379,19 @@ const ReviewRiA = ({ annotaskId, datasetId, viewSwitch, onActiveImageChange, act
           ><FontAwesomeIcon icon={faSearch}/></CButton>
           </CTooltip>
           {filterIds && (
-          <CTooltip content={t('review.clearFilter')}>
-            <CButton
-              color="danger"
-              onClick={() => {
-                setFilterIds(null)
-                setPage(0)
-                setSelectedIds(new Set())
-                setSelectedAnnotaskIds(new Set())
-              }}
-            ><FontAwesomeIcon icon={faMagnifyingGlassMinus}/></CButton>
-          </CTooltip>
+            <CTooltip content={t('review.clearFilter')}>
+              <CButton
+                color="danger"
+                onClick={() => {
+                  setFilterIds(null)
+                  setPage(0)
+                  setSelectedIds(new Set())
+                  setSelectedAnnotaskIds(new Set())
+                }}
+              >
+                <FontAwesomeIcon icon={faMagnifyingGlassMinus} size="1x" />
+              </CButton>
+            </CTooltip>
           )}
           <CTooltip content={showAnnos ? t('review.hideAnnos') : t('review.showAnnos')}>
             <CButton
@@ -401,17 +407,18 @@ const ReviewRiA = ({ annotaskId, datasetId, viewSwitch, onActiveImageChange, act
                 color="primary"
                 variant={!allPageSelected ? 'outline' : undefined}
                 onClick={toggleSelectPage}>
-                <FontAwesomeIcon icon={faSquareCheck} />
+                <FontAwesomeIcon icon={allPageSelected ? faSquareCheckSolid : faSquareCheckOutline} />
             </CButton>
           </CTooltip>
           <CTooltip content={allTargetsJunked ? t('review.unjunkSelected') : t('review.junkSelected')}>
             <CButton
               color="primary"
               variant={!allTargetsJunked ? 'outline' : undefined}
+              disabled={!hasJunkTargets || isJunking}
               onClick={handleJunkSelection}
-              >
-              <FontAwesomeIcon icon={faBan} />
-              </CButton>
+            >
+              <FontAwesomeIcon icon={faBan} spin={isJunking} />
+            </CButton>
           </CTooltip>
         </CButtonGroup>
         <span className="ria-toolbar-count">
@@ -450,7 +457,7 @@ const ReviewRiA = ({ annotaskId, datasetId, viewSwitch, onActiveImageChange, act
                      checked={sectionAllSelected(group.annotaskId)}
                      onChange={() => toggleSelectSection(group.annotaskId)}
                      title={
-                       selectedAnnotaskIds.has(group.annotaskId)
+                       sectionAllSelected(group.annotaskId)
                          ? t('review.unselectSection')
                          : t('review.selectSection')
                      }

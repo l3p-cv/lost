@@ -27,6 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `SiaWrapper.tsx` , `RiA/ReviewImageModal.tsx` , `RiA/ReviewRiA.tsx` : Added onAnnoDataChanged fired from SiaWrapper any mutation response invalidates the edited image's miaImage thumbnail query for a live RiA grid.
 - `SiaBusiness.py` : Added imgJunkUpdates bulk action to the review update, one PUT per annotask junks or unjunks a list of image ids with a single commit and one anno task stats update.
 - `dataset_review.tsx` , `RiA/ReviewRiA.tsx` , `RiA/RiAGridImage.tsx` : Added multi-select with bulk junk/unjunk to the RiA grid — per-cell checkboxes stay page scoped, the annotask section header checkboxes select the whole annotask across pages and junking sends one bulk request per annotask, page select-all flips between outline and solid square-check icons and page, Amount and filter changes reset the selection instead of locking the toolbar.
+- `RiA/ReviewRiA.tsx` : Bulk junk now awaits all annotask calls and refetches once with a spinning disabled junk button.
 ### Fixed
 - `RiA/RiAGridImage.tsx` : Fixed the active outline turning grey on junked grid cells.
 - `inout.py` : fixed `mia_request_again` with CSV dataset exports now parses stringified list cells and skips image-only rows, treats NaN `img_is_junk` as missing instead of -1.
@@ -47,6 +48,7 @@ and annotask config is now evaluated server-side for `drawAnno` (even visible fo
 - `db/access.py` , `DatasetBusiness.py` : `GET /api/datasets/{id}/review/images` now returns per-image `isJunk` for the RiA grid junk overlays (golden re-recorded).
 - `RiA/RiAGridImage.tsx` : Fixed the active outline turning grey on junked grid cells.
 - `ReviewRiA.tsx` : Fixed stale thumbnails and review data after editing an image,closeModal now invalidates the miaimage and getsiareviewannos caches so the grid refetches immediately.
+- `RiA/ReviewRiA.tsx` : Fixed the clear filter tooltip crash with no filter active, the select all icon now switches outline/solid and the section header tooltip matches its checked state.
 ### Changed
 - `MIAGalleryModal.tsx` : Changed the junk button position.
 - `RiA.scss` : Made the position of review toolbar sticky.
