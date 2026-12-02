@@ -252,6 +252,12 @@ const SiaWrapper = ({
 
   const { data: possibleLabels } = siaApi.useGetPossibleLabels(annoTaskId)
 
+  // keep the previous labels mounted while the next annotask's labels load — the
+  // lost-sia Canvas renders its LabelInput unconditionally and crashes on undefined
+  const previousPossibleLabelsRef = useRef<typeof possibleLabels>(undefined)
+  if (possibleLabels !== undefined) previousPossibleLabelsRef.current = possibleLabels
+  const displayPossibleLabels = possibleLabels ?? previousPossibleLabelsRef.current
+
   // request will automatically refetch when its state (parameter) changes
   const { data: imageBlobRequest, isLoading: imageIsLoading } =
     useGetSiaImage(imageRequestData)
@@ -355,6 +361,9 @@ const SiaWrapper = ({
     if (newImageId !== imageId) {
       setImageBlob(undefined)
       setImageId(newImageId)
+      // canvas shows its OWN loading state — the wrapper-level spinner overlay is
+      // covered by the fullscreen canvas (position: fixed), so in-canvas feedback is required
+      setIsSiaLoading(true)
       // Clear stale mappings and pending ops for new image
       annotationIdMappingRef.current = {}
       pendingEditsRef.current = {}
@@ -1505,7 +1514,7 @@ const SiaWrapper = ({
             initialIsImageJunk={annoData?.image?.isJunk}
             isLoading={isSiaLoading}
             isPolygonSelectionMode={polygonEditMode !== PolygonEditMode.NONE}
-            possibleLabels={possibleLabels!}
+            possibleLabels={displayPossibleLabels!}
             polygonOperationResult={polygonOperationResult}
             additionalButtons={renderAdditionalButtons()}
             onAnnoChanged={editAnnotation}

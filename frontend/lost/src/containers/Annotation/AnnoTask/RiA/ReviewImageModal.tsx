@@ -1,4 +1,4 @@
-import { CSSProperties, useEffect } from 'react'
+import { CSSProperties, useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { CAlert , CCloseButton} from '@coreui/react'
 import { faRotateRight, faArrowRight, faArrowLeft} from '@fortawesome/free-solid-svg-icons'
@@ -41,10 +41,16 @@ const ReviewImageModal = ({ annotaskId, datasetId, imageId, imageIds, onNavigate
     refetch: refetchReview,
   } = useReview(annotationRequestData)
 
+  // keep the canvas mounted while the next image loads — a remount would wipe
+  // lost-sia internal state (fullscreen, tool selection) on every image switch
+  const previousAnnoDataRef = useRef<typeof annoData>(undefined)
+  if (annoData !== undefined) previousAnnoDataRef.current = annoData
+  const displayAnnoData = annoData ?? previousAnnoDataRef.current
+
   // dataset scope: the review response carries the annotask the image belongs to
   // (snake_case key, typed on SiaDatasetResponse — no backend change needed)
   const resolvedAnnoTaskId = isDatasetMode
-    ? (annoData?.current_annotask_idx ?? -1)
+    ? (displayAnnoData?.current_annotask_idx ?? -1)
     : (annotaskId ?? -1)
 
   const index = imageIds.indexOf(imageId)
@@ -170,11 +176,11 @@ const ReviewImageModal = ({ annotaskId, datasetId, imageId, imageIds, onNavigate
             }}
           />
           <div style={forwardFlex}>
-            {annoData === undefined ? (
+            {displayAnnoData === undefined ? (
               <CenteredSpinner />
             ) : (
               <SiaWrapper
-                annoData={annoData}
+                annoData={displayAnnoData}
                 annoTaskId={resolvedAnnoTaskId}
                 datasetId={datasetId}
                 isDatasetMode={isDatasetMode}

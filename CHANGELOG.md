@@ -49,6 +49,8 @@ and annotask config is now evaluated server-side for `drawAnno` (even visible fo
 - `RiA/RiAGridImage.tsx` : Fixed the active outline turning grey on junked grid cells.
 - `ReviewRiA.tsx` : Fixed stale thumbnails and review data after editing an image,closeModal now invalidates the miaimage and getsiareviewannos caches so the grid refetches immediately.
 - `RiA/ReviewRiA.tsx` : Fixed the clear filter tooltip crash with no filter active, the select all icon now switches outline/solid and the section header tooltip matches its checked state.
+- `RiA/ReviewImageModal.tsx` : Review modal now holds the previous image data on next image so the canvas stays mounted and keeps fullscreen.
+- `SiaWrapper.tsx` : Fixed blank page on cross annotask navigation in dataset review by holding the previous labels while the new ones load.
 ### Changed
 - `MIAGalleryModal.tsx` : Changed the junk button position.
 - `RiA.scss` : Made the position of review toolbar sticky.
