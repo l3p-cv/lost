@@ -6,6 +6,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## unreleased
 ### Added
+
+## [4.2.0] - 2026-12-02
+### Added
 - `Control.tsx` : Mia control preselcts the label actually used in the current chunk (fallsback to proposed label), adds a reset-to-prposed label button, hide zoom/label controls when no images are shown.
 - `MiaTypes.ts` : MiaImage an the optional labelIds field matching the serialized per-image labels added.
 - `inout.py` : mia_request_again for imageBased annotasks now chunks by img_lbl column of the dataset export and not by sim_class ,images now are grouped by sameimage label and created Mia proposes this label.
@@ -55,6 +58,7 @@ and annotask config is now evaluated server-side for `drawAnno` (even visible fo
 - `MIAGalleryModal.tsx` : Changed the junk button position.
 - `RiA.scss` : Made the position of review toolbar sticky.
 - `DataBusiness.py` : Added label colored fills to the drawn 2D annos on the RiA grid thumbnails, unlabeled annos fall back to the lost-sia default color (#46aed7) like the modal instead of red.
+
 ## [4.1.2] - 2026-10-21
 ### Added
 - `.opencode/command/golden-tests.md` + `.opencode/skills/golden-tests/` : Added the `/golden-tests` command and `golden-tests` skill — generates golden-snapshot test coverage for new API endpoints (appends RouteSpec entries to the existing specs file) and new namespaces (creates specs file, runner, golden dir, and MIGRATED registration), with harness references (harness map, namespace flow, spec patterns) and record/verify hand-off commands.
