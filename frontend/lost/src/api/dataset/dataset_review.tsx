@@ -327,6 +327,24 @@ export const useImageJunk = () => {
   )
 }
 
+export const useBulkImageJunk = () => {
+  return useMutation(
+    ({ imageIds, annoTaskId, isJunk }: { imageIds: number[]; annoTaskId: number; isJunk: boolean }) => {
+      const requestData = {
+        action: 'imgJunkUpdates',
+        imgs: imageIds.map((imgId) => ({ imgId, isJunk})),
+      }
+
+      return axios
+        .put(API_URL + `/pipeline/element/${annoTaskId}/review`, requestData)
+        .then((res) => res.data)
+    },
+    {
+      onError: () => showError('Failed to update junk status.'),
+    },
+  )
+}
+
 export default {
   useCreateAnnotation,
   useEditAnnotation,

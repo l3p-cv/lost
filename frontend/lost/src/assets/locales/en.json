@@ -47,7 +47,13 @@
     "gridView": "Grid view",
     "showAnnos": "Show annotations",
     "hideAnnos": "Hide annotations",
-    "showingRanged": "Showing {{from}}-{{to}} of {{total}} images"
+    "showingRanged": "Showing {{from}}-{{to}} of {{total}} images",
+    "selectPage": "Select all on this page",
+    "unselectPage": "Unselect page",
+    "junkSelected": "Junk selected images",
+    "unjunkSelected": "Unjunk selected images",
+    "selectSection": "Select all images off this annotask",
+    "unselectSection": "Unselect all images of this annotask"
   },
   "users": {
     "groupname": "groupname",

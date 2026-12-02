@@ -47,7 +47,13 @@
     "gridView": "Rasteransicht",
     "showAnnos": "Annotationen anzeigen",
     "hideAnnos": "Annotationen ausblenden",
-    "showingRanged": "Zeige {{from}}-{{to}} von {{total}} Bildern"
+    "showingRanged": "Zeige {{from}}-{{to}} von {{total}} Bildern",
+    "selectPage": "Alle auf dieser Seite auswählen",
+    "unselectPage": "Seite abwählen",
+    "junkSelected": "Ausgewählte Bilder als Junk markieren",
+    "unjunkSelected": "Junk-Markierung der Auswahl aufheben",
+    "selectSection": "Alle Bilder dieses Annotasks auswählen",
+    "unselectSection": "Auswahl dieses Annotasks aufheben"
   },
   "users": {
     "groupname": "Gruppenname",

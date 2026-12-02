@@ -54,3 +54,22 @@
 .ria-image-active {
   outline: 3px solid #0d6efd;
 }
+
+.ria-image-selected {
+  outline: 3px solid #198754;   // green "selected" — distinct from the active blue
+}
+.ria-image-select {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  width: 18px;
+  height: 18px;
+  cursor: pointer;
+  z-index: 4;
+}
+
+.ria-section-select {
+  margin-right: 10px;
+  vertical-align: middle;
+  cursor: pointer;
+}

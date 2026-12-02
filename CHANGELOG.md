@@ -25,6 +25,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `AnnoTask/ReviewPage.tsx` , `Datasets/ReviewPage.tsx` , `RiA/ReviewRiA.tsx` : Added staying on the same image when switching between image and grid review in both directions.Added keeping the grid preferences (Amount, zoom, annotations toggle) when toggling views.
 - `RiA/RiAGridImage.tsx`: Added highlighting the reviewed image and scrolling it into view in the grid.
 - `SiaWrapper.tsx` , `RiA/ReviewImageModal.tsx` , `RiA/ReviewRiA.tsx` : Added onAnnoDataChanged fired from SiaWrapper any mutation response invalidates the edited image's miaImage thumbnail query for a live RiA grid.
+- `SiaBusiness.py` : Added imgJunkUpdates bulk action to the review update, one PUT per annotask junks or unjunks a list of image ids with a single commit and one anno task stats update.
+- `dataset_review.tsx` , `RiA/ReviewRiA.tsx` , `RiA/RiAGridImage.tsx` : Added multi-select with bulk junk/unjunk to the RiA grid — per-cell checkboxes stay page scoped, the annotask section header checkboxes select the whole annotask across pages and junking sends one bulk request per annotask, page select-all flips between outline and solid square-check icons and page, Amount and filter changes reset the selection instead of locking the toolbar.
 ### Fixed
 - `RiA/RiAGridImage.tsx` : Fixed the active outline turning grey on junked grid cells.
 - `inout.py` : fixed `mia_request_again` with CSV dataset exports now parses stringified list cells and skips image-only rows, treats NaN `img_is_junk` as missing instead of -1.

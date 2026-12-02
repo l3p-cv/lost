@@ -11,6 +11,8 @@ type RiAGridImageProps = {
   height: number
   showAnnos: boolean
   isActive?: boolean
+  isSelected?: boolean
+  onToggleSelected?: () => void
   onOpen: () => void
 }
 
@@ -27,7 +29,7 @@ const badgeStyle: CSSProperties = {
   pointerEvents: 'none',
 }
 
-const RiAGridImage = ({ item, height, showAnnos, isActive, onOpen }: RiAGridImageProps) => {
+const RiAGridImage = ({ item, height, showAnnos, isActive, isSelected, onToggleSelected, onOpen }: RiAGridImageProps) => {
   const cellRef = useRef<HTMLDivElement>(null)
   const scrolledForActive = useRef(false)
   const { t } = useTranslation()
@@ -53,10 +55,11 @@ const RiAGridImage = ({ item, height, showAnnos, isActive, onOpen }: RiAGridImag
   return (
     <div
       ref={cellRef}
-      className={`ria-image ${isActive ? 'ria-image-active' : ''}`}
+      className={`ria-image ${isActive ? 'ria-image-active' : ''} ${isSelected ? 'ria-image-selected' : ''}`}
       onClick={onOpen}
       title={item.imageName}
     >
+      <input type="checkbox" className="ria-image-select" checked={isSelected} onClick={(e)=> e.stopPropagation()} onChange={onToggleSelected}/>
       <img src={image} alt={item.imageName} height={height} className={item.isJunk ? 'ria-image-junk' : undefined} style={{ display: 'block' }} />
       {item.isJunk && (
         <div
