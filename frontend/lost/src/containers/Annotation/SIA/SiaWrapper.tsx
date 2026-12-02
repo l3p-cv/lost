@@ -8,7 +8,8 @@ import type {
   ImageEditData,
 } from '../../../api/sia'
 import { useAnnotask } from '../../../api/anno_task'
-import { useGetSiaImage, useFinishAnnotask } from '../../../api/sia'
+import { useGetSiaImage, useFinishAnnotask, useGetSiaImageList} from '../../../api/sia'
+import { useGetReviewImageList } from '../../../api/dataset/dataset_review'
 import polygonOperationApi from '../../../api/polygon_operation'
 
 import type {
@@ -67,8 +68,15 @@ type SiaWrapperProps = {
   siaApi: SiaApi
   isReview: boolean
   onSetAnnotationRequestData: (changeRequest: ImageSwitchData) => void
+  onImageSearchModeChanged?: (
+    isActive: boolean,
+    filteredImageIds: number[],
+  ) => void
   lockedImgCount?: number
   onRefresh?: () => Promise<void>
+  onAnnoDataChanged?: () => void
+  isSingleImageReview?: boolean
+  extraToolbarButtons?: React.ReactNode
 }
 
 // type SamBBox = {
@@ -99,8 +107,12 @@ const SiaWrapper = ({
   siaApi,
   isReview = false,
   onSetAnnotationRequestData,
+  onImageSearchModeChanged,
   lockedImgCount = 0,
   onRefresh,
+  onAnnoDataChanged,
+  isSingleImageReview = false,
+  extraToolbarButtons = null,
 }: SiaWrapperProps) => {
   const navigate = useNavigate()
 
@@ -202,6 +214,12 @@ const SiaWrapper = ({
   // Set in calculatePolygonOperation, cleared in handlePolygonOperationResponse.
   // undefined means no polygon operation is pending (normal annotation creation).
   const pendingPolygonLabelIds = useRef<number[] | undefined>(undefined)
+  // Set while a polygon operation result is applied. The freshly created result
+  // annotation is auto-selected by lost-sia BEFORE onAnnoCreationFinished resets the
+  // edit mode — that programmatic selection would re-enter handleSelectAnnotation as
+  // a "second operand" and fire a redundant second polygonOperations request.
+  // Consumed by handleSelectAnnotation, cleared by resetPolygonOperationState.
+  const isApplyingPolygonOperationResultRef = useRef<boolean>(false)
 
   // image id in filesystem
   const [appliedImageFilters, setAppliedImageFilters] = useState<ImageFilter[]>([])
@@ -210,12 +228,49 @@ const SiaWrapper = ({
     imageId,
     appliedFilters: appliedImageFilters,
   }
+
+  // image search navigation is only active while the current image is part of the
+  // filtered results. Navigating outside the filter (e.g. via the image sidebar)
+  // falls back to normal navigation instead of breaking SIA.
+  const isImageSearchActiveForCurrentImage =
+    isImageSearchActive &&
+    filteredImageIds.some(
+      (result: ImageSearchResult) => result.imageId === imageId,
+    )
+
+  // inform the parent about the image search state (e.g. to restrict the image
+  // sidebar to the filtered images while the search is active)
+  useEffect(() => {
+    if (onImageSearchModeChanged === undefined) return
+
+    const isActive = isImageSearchActive && filteredImageIds.length > 0
+    onImageSearchModeChanged(
+      isActive,
+      filteredImageIds.map((result: ImageSearchResult) => result.imageId),
+    )
+  }, [isImageSearchActive, filteredImageIds])
+
   const { data: possibleLabels } = siaApi.useGetPossibleLabels(annoTaskId)
+
+  // keep the previous labels mounted while the next annotask's labels load — the
+  // lost-sia Canvas renders its LabelInput unconditionally and crashes on undefined
+  const previousPossibleLabelsRef = useRef<typeof possibleLabels>(undefined)
+  if (possibleLabels !== undefined) previousPossibleLabelsRef.current = possibleLabels
+  const displayPossibleLabels = possibleLabels ?? previousPossibleLabelsRef.current
 
   // request will automatically refetch when its state (parameter) changes
   const { data: imageBlobRequest, isLoading: imageIsLoading } =
     useGetSiaImage(imageRequestData)
+
+  const { data: siaImageList } = useGetSiaImageList(
+    !isReview && !isDatasetMode,
+    imageId > 0 ? imageId : undefined,
+  )
+  const { data: reviewImageList } = useGetReviewImageList(
+    isReview && annoTaskId > 0 ? annoTaskId : undefined,
+  )
   const [imageBlob, setImageBlob] = useState<string | undefined>()
+
 
   const [isImageSearchButtonTooltipOpen, setIsImageSearchButtonTooltipOpen] =
     useState<boolean>()
@@ -243,6 +298,9 @@ const SiaWrapper = ({
   const handleCreateAnnotationSuccessRef = useRef<
     (response: { tempId: string; dbId: number | null; newStatus: string }) => void
   >(() => {})
+
+  const onAnnoDataChangedRef = useRef<(() => void) | undefined>(undefined)
+    onAnnoDataChangedRef.current = onAnnoDataChanged
 
     // @TODO check if request worked
   // Hook-level onSuccess fires for every mutation — call-site onSuccess only fires for the last in React Query v3.
@@ -303,6 +361,9 @@ const SiaWrapper = ({
     if (newImageId !== imageId) {
       setImageBlob(undefined)
       setImageId(newImageId)
+      // canvas shows its OWN loading state — the wrapper-level spinner overlay is
+      // covered by the fullscreen canvas (position: fixed), so in-canvas feedback is required
+      setIsSiaLoading(true)
       // Clear stale mappings and pending ops for new image
       annotationIdMappingRef.current = {}
       pendingEditsRef.current = {}
@@ -341,6 +402,7 @@ const SiaWrapper = ({
     // Write to ref immediately — visible to handleTimeTravel before React re-renders.
     annotationIdMappingRef.current[siaInternalAnnoId] = response.dbId
     inFlightCreatesRef.current.delete(siaInternalAnnoId)
+    onAnnoDataChangedRef.current?.()
 
     // Pending delete supersedes pending edit — flush it with the now-known DB id.
     const pendingDelete = pendingDeletesRef.current[siaInternalAnnoId]
@@ -386,29 +448,38 @@ const SiaWrapper = ({
   useEffect(() => {
     if (editAnnotationResponse === undefined || editAnnotationResponse === null) return
 
-    handleResponse(editAnnotationResponse)
+    if (handleResponse(editAnnotationResponse)) {
+      onAnnoDataChangedRef.current?.()
+    }
   }, [editAnnotationResponse, handleResponse])
 
   useEffect(() => {
     if (deleteAnnotationResponse === undefined || deleteAnnotationResponse === null)
       return
 
-    handleResponse(deleteAnnotationResponse)
+    if (handleResponse(deleteAnnotationResponse)) {
+      onAnnoDataChangedRef.current?.()
+    }
   }, [deleteAnnotationResponse, handleResponse])
 
   useEffect(() => {
     if (imageJunkResponse === undefined) return
 
-    handleResponse(imageJunkResponse)
+    if (handleResponse(imageJunkResponse)){
+      onAnnoDataChangedRef.current?.()
+    }
   }, [imageJunkResponse, handleResponse])
 
   useEffect(() => {
     if (
       updateImageLabelResponse === undefined ||
-      updateImageLabelResponse === null ||
-      updateImageLabelResponse === 'success'
+      updateImageLabelResponse === null
     )
       return
+    if (updateImageLabelResponse === 'success') {
+      onAnnoDataChangedRef.current?.()
+      return
+    }
     handleNotification({
       title: 'Error updating image label',
       message: 'Error updating image label',
@@ -434,6 +505,7 @@ const SiaWrapper = ({
     setPolygonEditMode(PolygonEditMode.NONE)
     setCurrentlySelectedAnnotation(undefined)
     pendingPolygonLabelIds.current = undefined
+    isApplyingPolygonOperationResultRef.current = false
   }, [])
 
   const calculatePolygonOperation = (
@@ -781,31 +853,6 @@ const SiaWrapper = ({
     setImageBlob(undefined)
   }
 
-  const getSearchImageId = (
-    currentId: number,
-    isDirectionNext: boolean,
-  ): ImageSearchResult => {
-    // get position in list to determine if its the first or last entry
-    const currentIndex: number = filteredImageIds.findIndex(
-      (result: ImageSearchResult) => result.imageId === currentId,
-    )
-
-    // next image
-    if (isDirectionNext) {
-      // catch last image
-      if (currentIndex === filteredImageIds.length - 1)
-        return { imageId: -1, annotaskId: -1 }
-
-      return filteredImageIds[currentIndex + 1]
-    }
-
-    // previous image
-    // catch first image
-    if (currentIndex === 0) return { imageId: -1, annotaskId: -1 }
-
-    return filteredImageIds[currentIndex - 1]
-  }
-
   const getSpecificImage = (imageId: number) => {
     resetWrapper()
 
@@ -818,6 +865,41 @@ const SiaWrapper = ({
     // handleClearSamHelperAnnos()
   }
 
+  const handleJumpToImage = (toFirst: boolean) => {
+    // image search is only active while the current image is part of the filtered results
+    const boundaryList: { imageId: number }[] = isImageSearchActiveForCurrentImage
+      ? filteredImageIds
+      : isReview
+      ? reviewImageList ?? []
+      : siaImageList ?? []
+    
+      // list not loaded yet
+    if (boundaryList.length === 0) return
+
+    const targetImageId = toFirst
+      ? boundaryList[0].imageId
+      : boundaryList[boundaryList.length - 1].imageId
+
+    // already on the target image — nothing to do
+    if (targetImageId === imageId) return
+
+    // search mode us stale (current image is not part of the filtered results) — end it
+    if (isImageSearchActive && !isImageSearchActiveForCurrentImage) {
+      setIsImageSearchActive(false)
+    }
+    
+    setIsImageSearchButtonTooltipOpen(false)
+
+    resetWrapper()
+    onSetAnnotationRequestData({
+      direction: 'current',
+      imageId: targetImageId,
+    })
+  }
+
+  const getFirstImage = () => {handleJumpToImage(true)}
+  const getLastImage = () => {handleJumpToImage(false)}
+
   const handleNewImage = (isForward: boolean) => {
     // abort when going out of available image scope
     const { isFirst, isLast } = checkNavigationConstraints()
@@ -827,33 +909,44 @@ const SiaWrapper = ({
     }
     if (!isForward && isFirst) return
 
-    resetWrapper()
-
     const currentImageId: number = imageRequestData!.imageId
     let newAnnotationRequestData: ImageSwitchData
 
-    // stay in image search filter (if applied)
-    if (isImageSearchActive) {
+    // stay inside the image search filter — but only while the current image is
+    // actually part of it (the image sidebar is restricted to the filter, still
+    // this can go stale e.g. when a new search returns no results)
+    if (isImageSearchActiveForCurrentImage) {
+      const nextImageInFilter: ImageSearchResult = imageSearch.getSearchImageId(
+        currentImageId,
+        isForward,
+        filteredImageIds,
+      )
+
+      // filter boundary reached or current image left the filter — nothing to navigate to
+      if (nextImageInFilter.imageId === -1) return
+
       // quickly hide tooltip - it gets visible again when the next image is loaded
       // otherwise the label button moved the toolbar in a way that the tooltip gets displaced
       setIsImageSearchButtonTooltipOpen(false)
 
-      const nextImageIdInFilter: ImageSearchResult = getSearchImageId(
-        currentImageId,
-        isForward,
-      )
-
       newAnnotationRequestData = {
         direction: 'current',
-        imageId: nextImageIdInFilter.imageId,
+        imageId: nextImageInFilter.imageId,
       }
     } else {
+      // search mode is stale (current image is not part of the filtered results) — end it
+      if (isImageSearchActive) {
+        setIsImageSearchActive(false)
+        setIsImageSearchButtonTooltipOpen(false)
+      }
+
       newAnnotationRequestData = {
         direction: isForward ? 'next' : 'prev',
         imageId: currentImageId,
       }
     }
 
+    resetWrapper()
     onSetAnnotationRequestData(newAnnotationRequestData as ImageSwitchData)
 
     // handleClearSamHelperAnnos()
@@ -1005,7 +1098,7 @@ const SiaWrapper = ({
         polygonsToCreate: toolCoordinates,
         annotationsToDelete: [],
       }
-
+      isApplyingPolygonOperationResultRef.current = true
       setPolygonOperationResult(newPolygonOperationResult)
       setIsSiaLoading(false)
     },
@@ -1058,17 +1151,26 @@ const SiaWrapper = ({
     }
 
     // write update to SIA
+    isApplyingPolygonOperationResultRef.current = true
     setPolygonOperationResult(newPolygonOperationResult)
     pendingPolygonLabelIds.current = undefined
     setIsSiaLoading(false)
   }
 
   const handleSelectAnnotation = (annotation: Annotation) => {
+    const isPolygonOperationAutoSelection = isApplyingPolygonOperationResultRef.current
+    isApplyingPolygonOperationResultRef.current = false
     // if we have a polygon edit mode selected we are currently searching for the second polygon to calculate
     if (
+      !isPolygonOperationAutoSelection &&
       polygonEditMode != PolygonEditMode.NONE &&
       currentlySelectedAnnotation !== undefined
     ) {
+      if (polygonEditMode === PolygonEditMode.BBOX) {
+        setPolygonEditMode(PolygonEditMode.NONE)
+        setCurrentlySelectedAnnotation(annotation)
+        return
+      }
       calculatePolygonOperation(currentlySelectedAnnotation, annotation)
     } else {
       setCurrentlySelectedAnnotation(annotation)
@@ -1206,7 +1308,7 @@ const SiaWrapper = ({
     let isLast: boolean = annoData?.image?.isLast || false
 
     // check first and last for the restricted image selection if in search mode
-    if (isImageSearchActive) {
+    if (isImageSearchActiveForCurrentImage) {
       const firstLastResult: FirstLastResult = imageSearch.checkFirstLastImage(
         imageId,
         filteredImageIds,
@@ -1265,6 +1367,7 @@ const SiaWrapper = ({
               imageId={imageId}
             />
            )}
+           {!isSingleImageReview && (
             <CoreIconButton
               toolTip="Open image search"
               color="primary"
@@ -1274,10 +1377,11 @@ const SiaWrapper = ({
                 setIsImgSearchModalVisible(true)
               }}
             />
-            {isImageSearchActive && (
+          )}
+            {isImageSearchActiveForCurrentImage && !isSingleImageReview &&(
               <CoreIconButton
                 toolTip={
-                  isImageSearchActive
+                  isImageSearchActiveForCurrentImage
                     ? 'Image search mode - click to exit'
                     : 'Open image search'
                 }
@@ -1292,17 +1396,24 @@ const SiaWrapper = ({
             )}
           </CButtonGroup>
         </CCol>
+        {!isSingleImageReview && (
         <CCol xs="2">
           <NavigationButtons
             isFirstImage={isFirst || noImagesLeft}
             isLastImage={isLast || noImagesLeft}
-            isImageSearchActive={isImageSearchActive}
+            isImageSearchActive={isImageSearchActiveForCurrentImage}
             isReview={isReview}
+            onFirstImagePressed={getFirstImage}
+            onLastImagePressed={getLastImage}
             onNextImagePressed={getNextImage}
             onPreviousImagePressed={getPreviousImage}
             onSubmitAnnotask={submitAnnotask}
           />
         </CCol>
+        )}
+        {extraToolbarButtons && (
+          <CCol xs="auto" className="ms-auto">{extraToolbarButtons}</CCol>
+        )}
 
         {/* {siaConfiguration?.inferenceModel?.id && (
                     <CCol>
@@ -1387,7 +1498,7 @@ const SiaWrapper = ({
         <div
           style={{ ...wrapperStyle, position: 'relative' }}
           onKeyDown={(e) => {
-            if (!e.repeat) handleWrapperKeydown(e.key)
+            if (!e.repeat && !isSingleImageReview) handleWrapperKeydown(e.key)
           }}
           tabIndex={0}
         >
@@ -1403,7 +1514,7 @@ const SiaWrapper = ({
             initialIsImageJunk={annoData?.image?.isJunk}
             isLoading={isSiaLoading}
             isPolygonSelectionMode={polygonEditMode !== PolygonEditMode.NONE}
-            possibleLabels={possibleLabels!}
+            possibleLabels={displayPossibleLabels!}
             polygonOperationResult={polygonOperationResult}
             additionalButtons={renderAdditionalButtons()}
             onAnnoChanged={editAnnotation}

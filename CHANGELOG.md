@@ -6,7 +6,55 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## unreleased
 ### Added
-
+- `Control.tsx` : Mia control preselcts the label actually used in the current chunk (fallsback to proposed label), adds a reset-to-prposed label button, hide zoom/label controls when no images are shown.
+- `MiaTypes.ts` : MiaImage an the optional labelIds field matching the serialized per-image labels added.
+- `inout.py` : mia_request_again for imageBased annotasks now chunks by img_lbl column of the dataset export and not by sim_class ,images now are grouped by sameimage label and created Mia proposes this label.
+- `db/access.py` : Added get_first_chunk_id mirrors get_latest_chunk_id with ascending order used by MIA "go to first" to resolve the annotator's earliest exisitng chunk instead of hard coding.
+- `miaUpstreamRules.ts` : Added MIA upstream-template rules — resolves the MIA annotask's feeding pipeline script (`request_annos.py` / `request_annos_again.py` / `cluster_using_prev_stage.py`) to `typeLocked` / `proposedLabelApplicable` gating (default: unlocked / applicable).
+- `pipeline_util.tsx` , `AnnoTaskModal.tsx` , `AnnoTaskTabs.tsx` , `TabAdaptConfiguration.jsx` , `SelectMiaConfiguration.tsx` , `SelectMIAConfiguration.jsx` : MIA annotask configuration is now gated by the upstream template — the "Show proposed label" toggle is disabled with an explanatory tooltip where the template can't propose a label (stale `showProposedLabel: true` configs are auto-corrected to false), and the annotation type dropdown is locked where the template fixes it; MIA config texts cleaned up (no leading dashes / duplicate headings).
+- `Control.tsx` : MIA control adds an "Undo to saved label" button that restores the dropdown to the majority-saved label of the current chunk before an unsubmitted change (always rendered; disabled until the chunk has a saved label or nothing to undo); the reset-to-proposed-label button moved to a paperclip icon and is hidden when the annotask provides no proposed label (showProposedLabel off).
+- `MiaEndpoint.py` , `MiaBusiness.py` , `MiaTypes.ts` , `mia.tsx` , `Control.tsx` , `MIAGalleryModal.tsx` , `NewMIAImage.tsx`: Added MIA imageBased junking — `PATCH /api/mia/junk` flips `image_anno.is_junk` (flag-only, label/submit flow untouched), chunk-level toggle junks all included images of a chunk, per-image toggle in the zoomed gallery works on included and excluded images, junked images show a greyed-out "Marked as Junk" overlay.
+- `NavigationButtons.tsx` , `SiaWrapper.tsx` : Added to SIA navigation jum-to-first / jump-to-last buttons.  buttons are always rendered and disabled at their boundary.
+- `RiA/ReviewRiA.tsx` , `RiA/RiAGridImage.tsx` , `RiA/ReviewImageModal.tsx` , `AnnoTask/ReviewPage.tsx` : Added RiA a switchable grid review mode for annotask reviews. All annotated images in one zoomable grid, single click opens the single-image review in a modal without navigation, image search filters the grid, per-visit Image/Grid switch in the toolbar.
+- `RiA/RiA.scss` : styles added
+- `SiaWrapper.tsx` : Added `isSingleImageReview` (hides navigation/search/filter buttons) and the `extraToolbarButtons` toolbar slot.
+- `db/access.py` , `AnnotasksBusiness.py` , `dataset_review.tsx` , `imageSearch.tsx` , `de.json` , `en.json` : `GET /api/annotasks/{id}/review/images` now returns per-image `isJunk` for the RiA grid junk overlays (golden re-recorded), `restrictImageListToFilter` is generic now, new `review` locale keys.
+- `DataBusiness.py` , `RiA/RiAGridImage.tsx` , `RiA/ReviewRiA.tsx` : Added helper to convert hex label colors, `drawAnno=true` now returns 2D annotations drawn in their label colors with label names (unlabeled in red with "no label") and an eye-toggle in the RiA grid toolbar to switch them on/off (default on).
+- `RiA/ReviewImageModal.tsx` , `RiA/ReviewRiA.tsx` , `SiaWrapper.tsx` : Added prev and next navigation to the RiA review modal arrows and arrow keys step through the filtered grid list (white icons, hidden at the boundaries, toast "End of annotated images." on the last image) and canvas key navigation is disabled in the modal which also fixes a blank canvas stall on arrow press.
+- `RiA/RiAPagination.tsx` , `RiA/ReviewRiA.tsx` : Added pagination with an Amount dropdown to the RiA grid.
+- `AnnoTask/ReviewPage.tsx` , `Datasets/ReviewPage.tsx` , `RiA/ReviewRiA.tsx` : Added staying on the same image when switching between image and grid review in both directions.Added keeping the grid preferences (Amount, zoom, annotations toggle) when toggling views.
+- `RiA/RiAGridImage.tsx`: Added highlighting the reviewed image and scrolling it into view in the grid.
+- `SiaWrapper.tsx` , `RiA/ReviewImageModal.tsx` , `RiA/ReviewRiA.tsx` : Added onAnnoDataChanged fired from SiaWrapper any mutation response invalidates the edited image's miaImage thumbnail query for a live RiA grid.
+- `SiaBusiness.py` : Added imgJunkUpdates bulk action to the review update, one PUT per annotask junks or unjunks a list of image ids with a single commit and one anno task stats update.
+- `dataset_review.tsx` , `RiA/ReviewRiA.tsx` , `RiA/RiAGridImage.tsx` : Added multi-select with bulk junk/unjunk to the RiA grid — per-cell checkboxes stay page scoped, the annotask section header checkboxes select the whole annotask across pages and junking sends one bulk request per annotask, page select-all flips between outline and solid square-check icons and page, Amount and filter changes reset the selection instead of locking the toolbar.
+- `RiA/ReviewRiA.tsx` : Bulk junk now awaits all annotask calls and refetches once with a spinning disabled junk button.
+### Fixed
+- `RiA/RiAGridImage.tsx` : Fixed the active outline turning grey on junked grid cells.
+- `inout.py` : fixed `mia_request_again` with CSV dataset exports now parses stringified list cells and skips image-only rows, treats NaN `img_is_junk` as missing instead of -1.
+- `script.py` : `report_script_err` rolls back the session before commiting the error state so pending objects no longer mask the real script error.
+- `DataBusiness.py` : fixed MIA `annoBased` image config serving dtype aware crops now work for (point and BBox annos too),
+and annotask config is now evaluated server-side for `drawAnno` (even visible for point annotations) and `addContext` works now.Both of these were dead features previously.
+- `MiaBusiness.py` : Fixed MIA annoBased back-navigation now prev/first/latest no longer crashes.
+- `MiaBusiness.py` : Fixed MIA back-navigation edge cases — `mia/prev?currentChunkId=-1` no longer 500s for annotators without own annotations, back-navigation skips empty chunk ids (gaps, e.g. after stale-lock release) to the nearest earlier chunk instead of blanking, empty responses always carry the full `chunk` payload, and the finish-screen response only reports `hasPrev` when the annotator actually has previous chunks.
+- `AnnotasksBusiness.py` : MIA annotask config updates are validated saving a configuration whose annotation type has no items to annotate (e.g. `annoBased` on a task with only image labels) is rejected before anything is persisted.
+- `AnnotasksEndpoint.py` : `PUT /api/annotasks/{id}/config` returns a 400 with the rejection message when a configuration update is rejected.
+- `anno_task.tsx` : `useUpdateConfig` no longer fires the error toast for validation rejections (400) those show inline in the modal and other failures now include the server message.
+- `TabAdaptConfiguration.jsx` : Adapt Configuration shows a dismissible inline error when a configuration change is rejected, and clears it on the next successful save.
+- `SelectMIAConfiguration.jsx` : A failed configuration change is reverted in the modal, so the dropdown no longer shows an unsaved selection after a rejected save.
+- `SiaWrapper.tsx` , `imageSearch.ts` , `AnnoTask/ReviewPage.tsx` , `Datasets/ReviewPage.tsx` : Fixed SIA breaking in annotation/dataset review when leaving the active image-search filter via the image sidebar and then navigating with arrow keys (TypeError → endless spinner). Search-mode navigation is only active while the current image is part of the filtered results (falls back to normal navigation otherwise), the image sidebar is restricted to the filtered images while the search is active, and the search helpers handle out-of-filter lookups safely (also fixes the silent ArrowRight jump to the first search result).
+- `SiaWrapper.tsx` : Fixed the endless SIA spinner after "Create BBox of annotation" IS CLICKED.
+- `SiaWrapper.tsx` : Fixed redundant fire of polygonOperations request( lost-sia used to autoselect the just created result annotation of polygon operation and fire same polygon operation with this resulatnt polygon as second operand) now using ref this auto-selection is detected and ignored.
+- `Datasets/ReviewPage.tsx` , `RiA/ReviewRiA.tsx` , `RiA/ReviewImageModal.tsx` , `RiA/RiA.scss` , `ViewModeSwitch.tsx` , `dataset_review.tsx` : Added RiA grid review mode for dataset reviews all annotated images of the dataset in per-annotask sections, the single-image modal resolves the image's own annotask, the image search filters the whole dataset and the Image/Grid switch now lives in a shared ViewModeSwitch used by both review pages.
+- `db/access.py` , `DatasetBusiness.py` : `GET /api/datasets/{id}/review/images` now returns per-image `isJunk` for the RiA grid junk overlays (golden re-recorded).
+- `RiA/RiAGridImage.tsx` : Fixed the active outline turning grey on junked grid cells.
+- `ReviewRiA.tsx` : Fixed stale thumbnails and review data after editing an image,closeModal now invalidates the miaimage and getsiareviewannos caches so the grid refetches immediately.
+- `RiA/ReviewRiA.tsx` : Fixed the clear filter tooltip crash with no filter active, the select all icon now switches outline/solid and the section header tooltip matches its checked state.
+- `RiA/ReviewImageModal.tsx` : Review modal now holds the previous image data on next image so the canvas stays mounted and keeps fullscreen.
+- `SiaWrapper.tsx` : Fixed blank page on cross annotask navigation in dataset review by holding the previous labels while the new ones load.
+### Changed
+- `MIAGalleryModal.tsx` : Changed the junk button position.
+- `RiA.scss` : Made the position of review toolbar sticky.
+- `DataBusiness.py` : Added label colored fills to the drawn 2D annos on the RiA grid thumbnails, unlabeled annos fall back to the lost-sia default color (#46aed7) like the modal instead of red.
 ## [4.1.2] - 2026-10-21
 ### Added
 - `.opencode/command/golden-tests.md` + `.opencode/skills/golden-tests/` : Added the `/golden-tests` command and `golden-tests` skill — generates golden-snapshot test coverage for new API endpoints (appends RouteSpec entries to the existing specs file) and new namespaces (creates specs file, runner, golden dir, and MIGRATED registration), with harness references (harness map, namespace flow, spec patterns) and record/verify hand-off commands.

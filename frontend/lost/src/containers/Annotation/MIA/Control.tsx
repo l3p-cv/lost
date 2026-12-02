@@ -16,15 +16,16 @@ import {
   faArrowLeft,
   faArrowRight,
   faArrowsAltH,
+  faPaperclip,
   faLock,
   faLockOpen,
+  faRotateLeft,
   faSearchMinus,
   faSearchPlus,
   faTag,
+  faBan,
 } from '@fortawesome/free-solid-svg-icons'
 import CoreIconButton from '../../../components/CoreIconButton'
-import TagLabel from '../../../components/TagLabel'
-import './Tag.scss'
 import {
   useUpdateMia,
   useGetSpecialMiaAnnos,
@@ -32,16 +33,17 @@ import {
   useGoToFirstMIA,
   useGoToLatestMIA,
 } from '../../../api/mia'
-import { MiaAnnosResponse, StateManager } from '../../../types/MiaTypes'
+import { MiaAnnosResponse, StateManager, MiaJunkPayload } from '../../../types/MiaTypes'
 
 type ControlProps = {
   zoomState: StateManager<number>
   maxAmountState: StateManager<number>
   labels: Record<number, boolean>
   selectedLabelState: StateManager<{
-    labelProps: { label: string | undefined; id: number | undefined } | undefined
-    color: string
-  }>
+    id: number
+    label: string | undefined
+    color: string | undefined
+  } | undefined>
   miaAnnos: MiaAnnosResponse
   imageActiveStates: {
     value: Record<number, boolean>
@@ -49,6 +51,12 @@ type ControlProps = {
   }
   annotaskFinishedLbls: number
   permaReverseState: StateManager<boolean>
+  imageJunkStates: {
+    value: Record<number, boolean>
+    set: (id: number, junk: boolean) => void
+  }
+  onJunkImages: (payload: MiaJunkPayload) => void
+  isImageBased: boolean
 }
 
 const Control = ({
@@ -60,6 +68,9 @@ const Control = ({
   imageActiveStates,
   annotaskFinishedLbls,
   permaReverseState,
+  imageJunkStates,
+  onJunkImages,
+  isImageBased,
 }: ControlProps) => {
   const selectStyle = {
     width: '250px',
@@ -84,6 +95,7 @@ const Control = ({
   const { mutate: goToFirstMia, isLoading: goFirstLoading } = useGoToFirstMIA()
   const { mutate: goToLatestMia, isLoading: goLatestLoading } = useGoToLatestMIA()
   const anySelected = Object.values(imageActiveStates.value).some(Boolean)
+  const hasImages = miaAnnos.images.length > 0
 
   const { data, refetch } = useGetSpecialMiaAnnos(undefined, {
     enabled: false,
@@ -115,6 +127,14 @@ const Control = ({
     selectedLabelState.set(label)
   }
 
+  const applyProposedLabel = () => {
+    if (!proposedLabel) return
+    const lbl = labels.find((value) => value.id === proposedLabel)
+    if (!lbl) return
+    handleAddLabel(lbl)
+    setSelectedLblIdStr(String(proposedLabel))
+  }
+
   const handlePermaReverse = () => {
     permaReverseState.set(!permaReverseState.value)
     handleReverse()
@@ -142,7 +162,6 @@ const Control = ({
     updateMia(updateData, {
       onSuccess: async () => {
         selectedLabelState.set(undefined)
-        setNewProposedLbl(true)
         setSelectedLblIdStr('')
       },
     })
@@ -173,23 +192,53 @@ const Control = ({
     selectedLabelState.set({ value: undefined, color: '' })
   }, [proposedLabel, labels])
 
+  const getChunkSavedLabel = () => {
+    const counts = new Map<number, number>()
+    miaAnnos.images.forEach((img) =>
+      (img.labelIds ?? []).forEach((id) => counts.set(id, (counts.get(id) ?? 0) + 1)),
+    )
+    let usedId: number | undefined
+    let max = 0
+    counts.forEach((count, id) => {
+      if (count > max) {
+        max = count
+        usedId = id
+      }
+    })
+    return labels.find((l) => l.id === usedId)
+  }
+
+  const handleUndoLabelSelection = () => {
+    const saved = getChunkSavedLabel()
+    if (!saved) return
+    handleAddLabel(saved)
+    setSelectedLblIdStr(String(saved.id))
+  }
+
+  const savedLabel = getChunkSavedLabel()
+  const undoDisabled = !savedLabel || selectedLabelState.value?.id === savedLabel.id
+
   useEffect(() => {
-    if (!proposedLabel) return
-    if (!newProposedLbl) return
-
-    handleAddLabel(labels.find((value) => value.id === proposedLabel))
-    setNewProposedLbl(false)
-  }, [miaAnnos.images])
-
-  const renderSelectedLabel = () => {
-    if (selectedLabelState.value) {
-      return (
-        <TagLabel
-          label={selectedLabelState.value.labelProps?.label}
-          color={selectedLabelState.value.color}
-        />
-      )
+    // prefer the label actually used in this chunk; fall back to the proposed label
+    const used = getChunkSavedLabel()
+    if (used) {
+      handleAddLabel(used)
+      setSelectedLblIdStr(String(used.id))
+    } else {
+      applyProposedLabel()
     }
+  }, [miaAnnos.chunk.id])
+
+  const includedImages = miaAnnos.images.filter((img) => imageActiveStates.value[img.id])
+  const allIncludedJunked =
+    includedImages.length > 0 &&
+    includedImages.every((img) => imageJunkStates.value[img.id])
+
+  const handleJunkChunk = () => {
+    if (includedImages.length === 0) return
+    onJunkImages({
+      images: includedImages.map((img) => ({ id: img.id, isJunk: !allIncludedJunked })),
+    })
   }
 
   return (
@@ -199,8 +248,9 @@ const Control = ({
         padding: '0px 0px 25px 0px',
       }}
     >
+      {hasImages && (
+        <>
       <CCol xs="4" sm="4" lg="4" className="d-flex justify-content-center">
-        {/* TODO: INCLUDE JUNK BUTTON!!! */}
         <CButtonGroup>
           <CoreIconButton
             onClick={zoomIn}
@@ -216,14 +266,15 @@ const Control = ({
             isOutline={true}
             toolTip="Zoom Out"
           />
-          {/* <CoreIconButton
-              onClick={this.handleJunking}
+          {isImageBased && (
+            <CoreIconButton
+              onClick={handleJunkChunk}
               color="primary"
               icon={faBan}
-              text=""
-              isOutline={true}
+              isOutline={!allIncludedJunked}
+              disabled={includedImages.length === 0}
               toolTip="Junk selected Images"
-            /> */}
+            />)}
           <CoreIconButton
             onClick={handleReverse}
             color="primary"
@@ -271,10 +322,35 @@ const Control = ({
                 </option>
               ))}
             </CFormSelect>
-            {renderSelectedLabel()}
           </CInputGroup>
+          <CoreIconButton
+            icon={faRotateLeft}
+            isOutline={true}
+            color="primary"
+            toolTip="Undo to saved label"
+            disabled={undoDisabled}
+            onClick={handleUndoLabelSelection}
+          />
+          {proposedLabel && (
+            <CoreIconButton
+              icon={faPaperclip}
+              isOutline={true}
+              color="primary"
+              toolTip="Reset to proposed label"
+              disabled={selectedLabelState.value?.id === proposedLabel}
+              onClick={applyProposedLabel}
+            />
+          )}
         </CButtonGroup>
       </CCol>
+        </>
+        )}
+      {!hasImages && (
+        <>
+          <CCol xs="4" sm="4" lg="4" />
+          <CCol xs="4" sm="4" lg="4" />
+        </>
+      )}
       <CCol xs="1" sm="1" lg="1" className="d-flex justify-content-start">
         <CButtonGroup>
           <CoreIconButton

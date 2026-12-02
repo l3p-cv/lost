@@ -8,13 +8,25 @@ import { useAnnotask } from '../../../api/anno_task'
 import { ImageSwitchData } from '../../../api/sia'
 import AnnotationTop from './AnnotationTop'
 import SiaPreviewSidebar from '../SIA/SiaPreviewSidebar'
+import imageSearch from '../SIA/imageSearch'
+import ReviewRiA from './RiA/ReviewRiA'
 import CoreIconButton from '../../../components/CoreIconButton'
+import ViewModeSwitch, { ReviewViewMode } from '../../../components/ViewModeSwitch'
 import { faFilm, faRotateRight } from '@fortawesome/free-solid-svg-icons'
 
 const AnnotaskReviewComponent = () => {
   const { annotaskId } = useParams()
   const { data: currentAnnotask } = useAnnotask(annotaskId)
   const [isSidebarOpen, setIsSidebarOpen] = useState(false)
+  // per-visit review mode ( single image review (default) vs. grid review (not persisted))
+  const [viewMode, setViewMode] = useState<ReviewViewMode>('sia')
+  const [zoom, setZoom] = useState(200)
+  const [pageSize, setPageSize] = useState(10)
+  const [showAnnos, setShowAnnos] = useState(true)
+  // image ids of an active image search — restricts the image sidebar to the filtered images
+  const [imageSearchFilterIds, setImageSearchFilterIds] = useState<
+    number[] | null
+  >(null)
 
 
   // image nr in annotask
@@ -96,10 +108,16 @@ const AnnotaskReviewComponent = () => {
       },
     })
   }
+  const handleViewModeChange = (mode: ReviewViewMode) => {
+    // switching back from the grid refetches so the single-image view sees RiA edits
+    if (viewMode === 'ria' && mode === 'sia') void handleRefresh()
+    setViewMode(mode)
+  }
 
   return (
     <div style={forwardFlex}>
       <AnnotationTop annoTask={currentAnnotask} annoData={annoData} isReview={true} />
+      {viewMode === 'sia' && (
       <div style={{ ...rowFlex, position: 'relative' }}>
         {/* SiaWrapper always takes full row width — canvas size never changes */}
         <div style={{ ...forwardFlex, paddingLeft: 120 }}>
@@ -111,7 +129,11 @@ const AnnotaskReviewComponent = () => {
             siaApi={siaApi}
             isReview={true}
             onSetAnnotationRequestData={handleImageSwitch}
+            onImageSearchModeChanged={(isActive, filteredImageIds) => {
+              setImageSearchFilterIds(isActive ? filteredImageIds : null)
+            }}
             onRefresh={handleRefresh}
+            extraToolbarButtons={<ViewModeSwitch value={viewMode} onChange={handleViewModeChange} />}
           />
         </div>
         {/* Sidebar column — absolutely positioned, never affects layout or canvas size */}
@@ -139,7 +161,10 @@ const AnnotaskReviewComponent = () => {
           )}
           {isSidebarOpen && (
             <SiaPreviewSidebar
-              imageList={imageList ?? []}
+              imageList={imageSearch.restrictImageListToFilter(
+                imageList ?? [],
+                imageSearchFilterIds,
+              )}
               currentImageId={annoData?.image?.id ?? -1}
               onSelect={(id) =>
                 handleImageSwitch({ direction: 'specificImage', imageId: id })
@@ -148,6 +173,20 @@ const AnnotaskReviewComponent = () => {
           )}
         </div>
       </div>
+      )}
+      {viewMode === 'ria' && (
+        <ReviewRiA
+          annotaskId={nAnnotaskId}
+          viewSwitch={<ViewModeSwitch value={viewMode} onChange={handleViewModeChange} />}
+          onActiveImageChange={(imageId) => 
+            handleImageSwitch({direction: 'current', imageId, iteration:null})
+          }
+          activeImageId={annoData?.image?.id}
+          zoomState={{ value: zoom, set: setZoom }}
+          pageSizeState={{ value: pageSize, set: setPageSize }}
+          showAnnosState={{ value: showAnnos, set: setShowAnnos }}
+        />
+      )}
     </div>
   )
 }

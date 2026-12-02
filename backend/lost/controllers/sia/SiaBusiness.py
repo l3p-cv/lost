@@ -375,13 +375,38 @@ def update_one_thing(db_man, data, user_id):
 
 
 def review_update(db_man, data, user_id, at_id):
-    """Update Image and TwoDAnnotation from SIA
+    """Update Image and TwoDAnnotation from SIA (review - bulk junk supported)
     :type db_man: lost.db.access.DBMan
     """
     at = db_man.get_anno_task(at_id)
+    if data.get("action") == "imgJunkUpdates":
+        return _review_update_bulk_junk(db_man, data, user_id, at)
     sia_update = SiaUpdate(db_man, data, user_id, at, sia_type="review")
     return sia_update.update()
 
+
+def _review_update_bulk_junk(db_man, data: dict, user_id: int, at) -> str:
+    """Bulk junk/unjunk of image annotations via review update (action: imgJunkUpdates).
+
+    Same semantics as SiaUpdate(sia_type='review') per image: annoTime is preserved,
+    images end up LABELED, anno task stats update once for the whole batch.
+    """
+    if at.pipe_element.pipe.state == state.Pipe.PAUSED:
+        return "pipe is paused"
+    for img in data["imgs"]:
+        image_anno = db_man.get_image_annotation(img["imgId"])
+        if image_anno is None:
+            return "image not found"
+        image_anno.timestamp = datetime.now()
+        if image_anno.anno_time is None:
+            image_anno.anno_time = 0.0
+        image_anno.is_junk = img["isJunk"]
+        image_anno.state = state.Anno.LABELED
+        db_man.add(image_anno)
+    db_man.commit()
+    from lost.controllers.annotasks.AnnotasksBusiness import update_anno_task
+    update_anno_task(db_man, at.idx, user_id)
+    return "success"
 
 def review_update_annotask(db_man, data, user_id, annotask_id):
     """Update Image and TwoDAnnotation from SIA

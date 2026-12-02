@@ -1,0 +1,75 @@
+.ria-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+  padding: 8px 24px 8px 8px;
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  background: rgba(var(--cui-light-rgb, 248, 249, 250), 1);
+}
+
+.ria-toolbar-count {
+  color: #95a5a6;
+  font-size: 0.9rem;
+  margin-right: auto;
+}
+
+.ria-section {
+  margin-bottom: 4px;
+}
+
+.ria-section-header {
+  font-weight: 600;
+  padding: 12px 14px 4px 14px;
+  color: #092f38;
+}
+
+.ria-images {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  align-content: flex-start;
+  padding: 8px 14px 14px 0;
+}
+
+.ria-image {
+  position: relative;
+  display: inline-block;
+  cursor: pointer;
+  margin: 0 14px 14px 0;
+  border: 1px solid rgba(0, 0, 0, 0.2);
+
+  &:hover {
+    outline: 3px solid #0d6efd;
+  }
+
+  &-junk {
+    filter: grayscale(100%);
+    opacity: 0.35;
+  }
+}
+
+.ria-image-active {
+  outline: 3px solid #0d6efd;
+}
+
+.ria-image-selected {
+  outline: 3px solid #198754;   // green "selected" — distinct from the active blue
+}
+.ria-image-select {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  width: 18px;
+  height: 18px;
+  cursor: pointer;
+  z-index: 4;
+}
+
+.ria-section-select {
+  margin-right: 10px;
+  vertical-align: middle;
+  cursor: pointer;
+}

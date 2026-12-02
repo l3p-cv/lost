@@ -28,6 +28,15 @@ export type GoBackPayload = {
   maxAmount: number
 }
 
+export type MiaJunkImage = {
+  id: number
+  isJunk: boolean
+}
+
+export type MiaJunkPayload = {
+  images: MiaJunkImage[]
+}
+
 export type MiaAnnosResponse = {
   proposedLabel?: string
   chunk: {
@@ -43,4 +52,6 @@ export type MiaImage = {
   type: 'imageBased' | 'twodBased'
   imgActions: []
   updateId: number
+  labelIds?: number[]
+  isJunk?: boolean
 }

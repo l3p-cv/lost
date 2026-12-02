@@ -66,6 +66,8 @@ export type ReviewImageListItem = {
   imageId: number
   number: number
   total: number
+  isJunk: boolean
+  imageName: string
 }
 
 export const useGetReviewImageList = (annotaskId: number | undefined) => {
@@ -78,17 +80,65 @@ export const useGetReviewImageList = (annotaskId: number | undefined) => {
         })
         .then((res) => {
           // console.log('review/images response:', res.data)
-          const images: { imageId: number }[] = res.data.images ?? []
+          const images: { imageId: number; imageName?: string; isJunk?: boolean }[] = res.data.images ?? []
           const total = images.length
 
           return images.map((img, i) => ({
             imageId: img.imageId,
             number: i + 1,
             total,
+            isJunk: !!img.isJunk,
+            imageName: img.imageName ?? '',
           }))
         }),
     {
       enabled: annotaskId !== undefined && annotaskId > 0,
+      refetchOnWindowFocus: true,
+      staleTime: 0,
+    },
+  )
+}
+
+export type DatasetReviewImageListItem = {
+  imageId: number
+  number: number
+  total: number
+  isJunk: boolean
+  imageName: string
+  annotaskId: number
+  annotaskName: string
+}
+
+export const useGetDatasetReviewImageList = (datasetId: number | undefined) => {
+  return useQuery<DatasetReviewImageListItem[]>(
+    ['datasetreviewimagelist', datasetId],
+    () =>
+      axios
+        .get(`${API_URL}/datasets/${datasetId}/review/images`, {
+          params: { annotated_only: true },
+        })
+        .then((res) => {
+          const images: {
+            imageId: number
+            imageName?: string
+            isJunk?: boolean
+            annotationId?: number
+            annotationName?: string
+          }[] = res.data.images ?? []
+          const total = images.length
+
+          return images.map((img, i) => ({
+            imageId: img.imageId,
+            number: i + 1,
+            total,
+            isJunk: !!img.isJunk,
+            imageName: img.imageName ?? '',
+            annotaskId: img.annotationId ?? -1,
+            annotaskName: img.annotationName ?? '',
+          }))
+        }),
+    {
+      enabled: datasetId !== undefined && datasetId > 0,
       refetchOnWindowFocus: true,
       staleTime: 0,
     },
@@ -265,6 +315,24 @@ export const useImageJunk = () => {
           isJunk: imageJunkData.isJunk,
           imgLabelChanged: false, // required: SiaUpdate._update_img_labels reads it unconditionally
         },
+      }
+
+      return axios
+        .put(API_URL + `/pipeline/element/${annoTaskId}/review`, requestData)
+        .then((res) => res.data)
+    },
+    {
+      onError: () => showError('Failed to update junk status.'),
+    },
+  )
+}
+
+export const useBulkImageJunk = () => {
+  return useMutation(
+    ({ imageIds, annoTaskId, isJunk }: { imageIds: number[]; annoTaskId: number; isJunk: boolean }) => {
+      const requestData = {
+        action: 'imgJunkUpdates',
+        imgs: imageIds.map((imgId) => ({ imgId, isJunk})),
       }
 
       return axios

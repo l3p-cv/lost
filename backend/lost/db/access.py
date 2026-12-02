@@ -418,6 +418,26 @@ class DBMan:
             .scalar()
         )
 
+    def get_first_chunk_id(self, user_id, anno_task_id, model_anno):
+        """Get lowest chunk_id in task for user"""
+        return (
+            self.session.query(model_anno.chunk_id)
+            .filter(
+                model_anno.anno_task_id == anno_task_id,
+                model_anno.user_id == user_id,
+                model_anno.chunk_id != -1,
+                model_anno.state.in_([
+                    state.Anno.LABELED,
+                    state.Anno.LOCKED,
+                    state.Anno.LOCKED_PRIORITY,
+                    state.Anno.LABELED_LOCKED,
+                ]),
+            )
+            .order_by(model_anno.chunk_id.asc())
+            .limit(1)
+            .scalar()
+        )
+
     def get_chunk_update_ids(self, user_id, anno_task_id, model_anno, chunk_id):
         return (
             self.session.query(model_anno.update_id)
@@ -1729,7 +1749,7 @@ class DBMan:
     def get_search_images_in_annotask_list(self, anno_task_ids, search_str="", annotated_only=False):
         anno_task_list = ",".join([str(x) for x in anno_task_ids])
         state_filter = "AND i.state IN (4, 6)" if annotated_only else ""
-        sql = f"SELECT i.idx, i.anno_task_id, i.img_path, a.name FROM anno_task a\
+        sql = f"SELECT i.idx, i.anno_task_id, i.img_path, a.name, i.is_junk FROM anno_task a\
             JOIN image_anno i ON a.idx=i.anno_task_id\
             WHERE a.idx in ({anno_task_list}) \
             AND i.img_path LIKE '%{search_str}%' \
@@ -1738,7 +1758,7 @@ class DBMan:
 
     def get_search_images_in_annotask(self, annotask_idx, search_str="", annotated_only=False):
         state_filter = "AND i.state IN (4, 6)" if annotated_only else ""
-        sql = f"SELECT i.idx, i.anno_task_id, i.img_path, a.name FROM anno_task a, image_anno i \
+        sql = f"SELECT i.idx, i.anno_task_id, i.img_path, a.name, i.is_junk FROM anno_task a, image_anno i \
             WHERE a.idx = {annotask_idx} \
             AND a.idx = i.anno_task_id \
             AND i.img_path LIKE '%{search_str}%' \
@@ -1808,7 +1828,7 @@ class DBMan:
         """Returns images that have no labels (neither image-level nor shape-level) and match the search string."""
         anno_task_list = ",".join([str(x) for x in annotask_ids])
         state_filter = "AND i.state IN (4, 6)" if annotated_only else ""
-        sql = f"""SELECT i.idx, i.anno_task_id, i.img_path, a.name
+        sql = f"""SELECT i.idx, i.anno_task_id, i.img_path, a.name, i.is_junk
             FROM image_anno i
             JOIN anno_task a ON a.idx = i.anno_task_id
             WHERE i.anno_task_id IN ({anno_task_list})

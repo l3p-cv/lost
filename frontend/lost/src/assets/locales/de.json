@@ -33,6 +33,28 @@
     "pleaseConfirmNewPassword": "Bitte wiederholen Sie das Password",
     "submit": "Bestätigen"
   },
+  "review": {
+    "noAnnotatedImages": "Noch keine annotierten Bilder vorhanden.",
+    "checkForNewAnnotations": "Auf neue Annotationen prüfen",
+    "imageSearch": "Bildersuche öffnen",
+    "clearFilter": "Bildfilter zurücksetzen",
+    "showing": "Zeige {{shown}} von {{total}} Bildern",
+    "zoomIn": "Vergrößern",
+    "zoomOut": "Verkleinern",
+    "markedAsJunk": "Als Junk markiert",
+    "reviewImageFailed": "Bild konnte nicht geladen werden. Bitte erneut versuchen.",
+    "imageView": "Bildansicht",
+    "gridView": "Rasteransicht",
+    "showAnnos": "Annotationen anzeigen",
+    "hideAnnos": "Annotationen ausblenden",
+    "showingRanged": "Zeige {{from}}-{{to}} von {{total}} Bildern",
+    "selectPage": "Alle auf dieser Seite auswählen",
+    "unselectPage": "Seite abwählen",
+    "junkSelected": "Ausgewählte Bilder als Junk markieren",
+    "unjunkSelected": "Junk-Markierung der Auswahl aufheben",
+    "selectSection": "Alle Bilder dieses Annotasks auswählen",
+    "unselectSection": "Auswahl dieses Annotasks aufheben"
+  },
   "users": {
     "groupname": "Gruppenname",
     "group": "Gruppe",
