@@ -6,7 +6,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## unreleased
 ### Added
-
+- `SIAImageSearchModal.tsx` : label filter rework, chips to pills and collapse to a single truncated row with overflow driven expand/collapse toggle. Added a label-name search filter for the chip filtering live and scopes select/deselect to the matches, added a selection counter.
 ## [4.2.0] - 2026-12-02
 ### Added
 - `Control.tsx` : Mia control preselcts the label actually used in the current chunk (fallsback to proposed label), adds a reset-to-prposed label button, hide zoom/label controls when no images are shown.

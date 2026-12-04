@@ -1,4 +1,11 @@
-import { CCol, CFormInput, CModal, CModalBody, CModalHeader, CRow } from '@coreui/react'
+import {
+  CCol,
+  CFormInput,
+  CInputGroup,
+  CInputGroupText,
+  CRow,
+} from '@coreui/react'
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import {
   createColumnHelper,
   getCoreRowModel,
@@ -7,8 +14,8 @@ import {
   getPaginationRowModel,
   useReactTable,
 } from '@tanstack/react-table'
-import { useEffect, useState } from 'react'
-import { faArrowRight, faSearch } from '@fortawesome/free-solid-svg-icons'
+import { useEffect, useState, useLayoutEffect } from 'react'
+import { faArrowRight, faEllipsis, faSearch } from '@fortawesome/free-solid-svg-icons'
 
 import { faSquare, faSquareCheck } from '@fortawesome/free-regular-svg-icons'
 import * as datasetReviewApi from '../../api/dataset/dataset_review'
@@ -16,6 +23,7 @@ import { Label, TagLabel } from 'lost-sia'
 import CoreIconButton from '../../components/CoreIconButton'
 import BaseContainer from '../../components/BaseContainer'
 import CoreDataTable from '../../components/CoreDataTable'
+import BaseModal from '../../components/BaseModal'
 
 export type ImageSearchResult = {
   imageId: number
@@ -52,6 +60,29 @@ const SIAImageSearchModal = ({
   const [tableData, setTableData] = useState(() => [])
   const [selectedFilterLabels, setSelectedFilterLabels] = useState<number[]>(() => [])
   const [possibleImageLabels, setPossibleImageLabels] = useState<Label[]>([])
+  const [labelsExpanded, setLabelsExpanded] = useState(false)
+  const [labelFilter, setLabelFilter] = useState('')
+  const [chipsNode, setChipsNode] = useState<HTMLDivElement | null>(null)
+  const [labelsOverflow, setLabelsOverflow] = useState(false)
+
+  useLayoutEffect(() => {
+    if (!chipsNode) return // modal content not mounted yet
+    const check = () => {
+      if (chipsNode.clientWidth === 0) return // modal hidden/fading
+      const gaps = 5 * Math.max(chipsNode.children.length - 1, 0) // columnGap
+      const fill =
+        [...chipsNode.children].reduce((w, c) => w + (c as HTMLElement).offsetWidth, 0) +
+        gaps
+      const fits = fill <= chipsNode.clientWidth
+      setLabelsOverflow(!fits)
+      // nothing left to expand — release the state so the ⋯ can hide
+      if (labelsExpanded && fits) setLabelsExpanded(false)
+    }
+    check()
+    const ro = new ResizeObserver(check)
+    ro.observe(chipsNode)
+    return () => ro.disconnect()
+  }, [chipsNode, labelFilter, possibleImageLabels, isVisible, labelsExpanded])
 
   useEffect(() => {
     // dataset review: get a list of all possible labels from all annotasks in the dataset
@@ -214,23 +245,36 @@ const SIAImageSearchModal = ({
     setSelectedFilterLabels(_selectedFilterLabels)
   }
 
+  const visibleLabels = possibleImageLabels.filter((label) =>
+    label.name.toLowerCase().includes(labelFilter.toLowerCase()),
+  )
+
+  const visibleLabelIds = visibleLabels.map((label) => label.id)
+  const allSelected =
+    visibleLabelIds.length > 0 &&
+    visibleLabelIds.every((id) => selectedFilterLabels.includes(id))
+
   const renderPossibleLabels = () => {
-    if (!possibleImageLabels || possibleImageLabels.length === 0) return null
-
-    return possibleImageLabels.map((label) => {
-      const color = label.color || '#50b897'
-      const labelColor = selectedFilterLabels.includes(label.id) ? color : '#95a5a6'
-
+    if (possibleImageLabels.length === 0) return null
+    if (visibleLabels.length === 0) {
+      return <span style={{ color: '#95a5a6' }}>No labels match '{labelFilter}'</span>
+    }
+    return visibleLabels.map((label) => {
+      const labelColor = selectedFilterLabels.includes(label.id)
+        ? label.color || '#50b897'
+        : '#95a5a6'
       return (
         <TagLabel
           key={label.id}
           name={label.name}
           color={labelColor}
+          triangleSize={0}
           onClick={() => toggleSelectLabel(label.id)}
           style={{
-            marginTop: 5,
-            marginLeft: 30,
             color: getContrastColor(labelColor),
+            flexShrink: 0,
+            borderRadius: '16px',
+            padding: '0 1rem',
           }}
         />
       )
@@ -244,16 +288,16 @@ const SIAImageSearchModal = ({
 
       return (
         <CRow>
-          <CCol sm="2">Results:</CCol>
-          <CCol md="6">No images found</CCol>
+          <CCol sm="2"><b>Results:</b></CCol>
+          <CCol xs="12" sm={{ span: 12, offset: 5 }}>No images found</CCol>
         </CRow>
       )
     }
 
     return (
       <CRow>
-        <CCol sm="2">Results:</CCol>
-        <CCol md="8">
+        <CCol sm="2"><b>Results:</b></CCol>
+        <CCol xs="12" sm={{ span: 12, offset: 0 }}>
           <div style={{ marginTop: '25px' }}></div>
           <BaseContainer>
             <CoreDataTable tableData={tableData} columns={columns} />
@@ -264,18 +308,17 @@ const SIAImageSearchModal = ({
   }
 
   return (
-    <CModal
-      visible={isVisible}
+    <BaseModal
+      title="Search Annotation"
+      isOpen={isVisible}
       size="xl"
-      onClose={() => {
+      onClosed={() => {
         setIsVisible(false)
       }}
     >
-      <CModalHeader>Search Annotation</CModalHeader>
-      <CModalBody>
         <CRow>
-          <CCol sm="2">Image name:</CCol>
-          <CCol sm="6">
+          <CCol sm="2"><b>Image name:</b></CCol>
+          <CCol sm="7">
             <CFormInput
               type="text"
               value={enteredSearch}
@@ -285,31 +328,72 @@ const SIAImageSearchModal = ({
         </CRow>
         <div>&nbsp;</div>
         <CRow>
-          <CCol sm="2">Filter Labels:</CCol>
-          <CCol sm="6">{renderPossibleLabels()}</CCol>
+          <CCol sm="2">
+            <b>Filter Labels:</b>
+            <div style={{ fontSize: 12, color: '#95a5a6' }}>
+              {selectedFilterLabels.length}/{possibleImageLabels.length} selected
+            </div>
+          </CCol>
+          <CCol sm="7">
+            <CInputGroup size="sm">
+              <CInputGroupText>
+                <FontAwesomeIcon icon={faSearch} />
+              </CInputGroupText>
+              <CFormInput
+                type="search"
+                autoFocus
+                style={{ width: 180, marginLeft: 0, minHeight: 38 }}
+                placeholder="Search labels..."
+                value={labelFilter}
+                onChange={(e) => {
+                  setLabelFilter(e.target.value)
+                }}
+              />
+            </CInputGroup>
+            <div style={{ display: 'flex', alignItems: 'flex-start', marginTop: 5 }}>
+              <div
+                ref={setChipsNode}
+                style={{
+                  minWidth: 0,
+                  flex: 1,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: labelsOverflow ? 'space-between' : 'flex-start',
+                  flexWrap: labelsExpanded ? 'wrap' : 'nowrap',
+                  rowGap: 5,
+                  columnGap: 5,
+                  overflow: labelsExpanded ? 'visible' : 'hidden',
+                }}
+              >
+                {renderPossibleLabels()}
+              </div>
+              {(labelsOverflow || labelsExpanded) && (
+                <CoreIconButton
+                  color="info"
+                  size="sm"
+                  icon={faEllipsis}
+                  isOutline={false}
+                  toolTip={labelsExpanded ? 'Collapse labels' : 'Expand labels'}
+                  onClick={() => setLabelsExpanded(!labelsExpanded)}
+                  style={{ flexShrink: 0, marginLeft: 5 }}
+                />
+              )}
+            </div>
+          </CCol>
         </CRow>
         <CRow className="justify-content-start">
           <CCol sm="2">&nbsp;</CCol>
           <CCol sm="auto">
             <CoreIconButton
               color="info"
-              icon={faSquare}
-              text="Deselect all"
+              icon={allSelected ? faSquareCheck : faSquare}
+              text={allSelected ? 'Deselect Shown' : 'Select Shown'}
               onClick={() => {
-                setSelectedFilterLabels([])
-              }}
-              style={{ marginTop: '15px' }}
-            />
-          </CCol>
-          <CCol sm="auto">
-            <CoreIconButton
-              color="info"
-              icon={faSquareCheck}
-              text="Select all"
-              onClick={() => {
-                const allLabelIds: number[] = []
-                possibleImageLabels.forEach((label: Label) => allLabelIds.push(label.id))
-                setSelectedFilterLabels(allLabelIds)
+                setSelectedFilterLabels(
+                  allSelected
+                    ? selectedFilterLabels.filter((id) => !visibleLabelIds.includes(id))
+                    : [...new Set([...selectedFilterLabels, ...visibleLabelIds])],
+                )
               }}
               style={{ marginTop: '15px' }}
             />
@@ -334,8 +418,7 @@ const SIAImageSearchModal = ({
         </CRow>
         <div style={{ marginTop: '25px' }}>&nbsp;</div>
         {renderFoundAnnotations()}
-      </CModalBody>
-    </CModal>
+    </BaseModal>
   )
 }
 
