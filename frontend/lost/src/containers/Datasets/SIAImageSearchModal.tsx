@@ -3,9 +3,6 @@ import {
   CFormInput,
   CInputGroup,
   CInputGroupText,
-  CModal,
-  CModalBody,
-  CModalHeader,
   CRow,
 } from '@coreui/react'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
@@ -67,7 +64,6 @@ const SIAImageSearchModal = ({
   const [labelFilter, setLabelFilter] = useState('')
   const [chipsNode, setChipsNode] = useState<HTMLDivElement | null>(null)
   const [labelsOverflow, setLabelsOverflow] = useState(false)
-  const [labelDense, setLabelDense] = useState(false)
 
   useLayoutEffect(() => {
     if (!chipsNode) return // modal content not mounted yet
@@ -79,7 +75,6 @@ const SIAImageSearchModal = ({
         gaps
       const fits = fill <= chipsNode.clientWidth
       setLabelsOverflow(!fits)
-      setLabelDense(!fits)
       // nothing left to expand — release the state so the ⋯ can hide
       if (labelsExpanded && fits) setLabelsExpanded(false)
     }
@@ -294,7 +289,7 @@ const SIAImageSearchModal = ({
       return (
         <CRow>
           <CCol sm="2"><b>Results:</b></CCol>
-          <CCol md="6">No images found</CCol>
+          <CCol xs="12" sm={{ span: 12, offset: 5 }}>No images found</CCol>
         </CRow>
       )
     }
@@ -302,7 +297,7 @@ const SIAImageSearchModal = ({
     return (
       <CRow>
         <CCol sm="2"><b>Results:</b></CCol>
-        <CCol xs="12">
+        <CCol xs="12" sm={{ span: 12, offset: 0 }}>
           <div style={{ marginTop: '25px' }}></div>
           <BaseContainer>
             <CoreDataTable tableData={tableData} columns={columns} />
@@ -321,7 +316,6 @@ const SIAImageSearchModal = ({
         setIsVisible(false)
       }}
     >
-      <CModalBody>
         <CRow>
           <CCol sm="2"><b>Image name:</b></CCol>
           <CCol sm="7">
@@ -346,10 +340,9 @@ const SIAImageSearchModal = ({
                 <FontAwesomeIcon icon={faSearch} />
               </CInputGroupText>
               <CFormInput
-                size="lg"
                 type="search"
                 autoFocus
-                style={{ width: 180, marginLeft: 0 }}
+                style={{ width: 180, marginLeft: 0, minHeight: 38 }}
                 placeholder="Search labels..."
                 value={labelFilter}
                 onChange={(e) => {
@@ -365,7 +358,7 @@ const SIAImageSearchModal = ({
                   flex: 1,
                   display: 'flex',
                   alignItems: 'center',
-                  justifyContent: labelDense ? 'space-between' : 'flex-start',
+                  justifyContent: labelsOverflow ? 'space-between' : 'flex-start',
                   flexWrap: labelsExpanded ? 'wrap' : 'nowrap',
                   rowGap: 5,
                   columnGap: 5,
@@ -425,7 +418,6 @@ const SIAImageSearchModal = ({
         </CRow>
         <div style={{ marginTop: '25px' }}>&nbsp;</div>
         {renderFoundAnnotations()}
-      </CModalBody>
     </BaseModal>
   )
 }
