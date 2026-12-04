@@ -1,0 +1,34 @@
+{
+  "mode": "structural",
+  "request": {
+    "headers": {
+      "Authorization": "<AUTH>"
+    },
+    "method": "GET",
+    "path": "/api/pipeline/0/10?filteredName=compare_test_sia"
+  },
+  "response": {
+    "body": {
+      "pages": 1,
+      "pipelines": {
+        "pipes": [
+          {
+            "creatorName": "admin",
+            "date": "<TS>",
+            "description": "Test pipe for golden snapshots",
+            "id": "<ID>",
+            "isDebug": false,
+            "logfilePath": "/home/lost/data/1/logs/pipes/p-179.log",
+            "name": "compare_test_sia_pipe",
+            "progress": "<REDACTED>",
+            "templateName": "found.mia_request_again"
+          }
+        ]
+      }
+    },
+    "headers": {
+      "content-type": "application/json"
+    },
+    "status": 200
+  }
+}

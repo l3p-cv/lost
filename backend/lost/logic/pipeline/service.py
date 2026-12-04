@@ -433,7 +433,7 @@ def get_pipelines(db_man, group_ids, debug_mode=False):
     return result
 
 
-def get_pipelines_paged(db_man, group_ids, page_index, page_size, debug_mode=False):
+def get_pipelines_paged(db_man, group_ids, page_index, page_size, debug_mode=False, filtered_name=None, filtered_id=None, filtered_states=None, filtered_template=None):
     """Read out all pipelines of a certain page dependent on debug_mode.
 
     Args:
@@ -442,13 +442,17 @@ def get_pipelines_paged(db_man, group_ids, page_index, page_size, debug_mode=Fal
         page_index (int): page to load, starting with 0
         page_size (int): entries per page
         debug_mode (Boolean): Weather to load Pipes in debug or normal
+        filtered_name (str): Name filter for pipelines
+        filtered_id (int): Pipeline id filter
+        filtered_states (list): State filter for pipelines
+        filtered_template (str): Template filter for pipelines
 
     Returns:
         Tuple of JSON with all meta info about the pipelines and the total pages.
     """
 
     # dump(group_ids, "--- printing group_ids ---")
-    pipes, pages = db_man.get_pipelines_paged(group_ids, page_index, page_size)
+    pipes, pages = db_man.get_pipelines_paged(group_ids, page_index, page_size, filtered_name=filtered_name, filtered_id=filtered_id, filtered_states=filtered_states, filtered_template=filtered_template)
     result = __serialize_pipes(db_man, debug_mode, pipes)
     return result, pages
 

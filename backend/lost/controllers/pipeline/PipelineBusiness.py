@@ -268,9 +268,12 @@ class PipelineBusiness:
         group_ids = [g.group_id for g in user.groups]
         return pipeline_service.get_pipelines(self.dbm, group_ids)
 
-    def get_pipelines_paged(self, user, page_index: int, page_size: int) -> dict:
+    def get_pipelines_paged(self, user, page_index: int, page_size: int, filtered_name: str | None = None, filtered_id: int | None = None, filtered_states: list[int] | None = None, filtered_template: str | None = None) -> dict:
         group_ids = [g.group_id for g in user.groups]
-        re, pages = pipeline_service.get_pipelines_paged(self.dbm, group_ids, page_index, page_size)
+        states: list[int] | None = None
+        if filtered_states:
+            states = [int(s) for s in filtered_states]
+        re, pages = pipeline_service.get_pipelines_paged(self.dbm, group_ids, page_index, page_size, filtered_name=filtered_name, filtered_id=filtered_id, filtered_states=states, filtered_template=filtered_template)
         return {"pipelines": re, "pages": pages}
 
     def get_pipeline(self, user, pipeline_id: int):

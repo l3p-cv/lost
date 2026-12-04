@@ -1,0 +1,22 @@
+{
+  "mode": "structural",
+  "request": {
+    "headers": {
+      "Authorization": "<AUTH>"
+    },
+    "method": "GET",
+    "path": "/api/pipeline/0/10?filteredStates=5"
+  },
+  "response": {
+    "body": {
+      "pages": 0,
+      "pipelines": {
+        "pipes": []
+      }
+    },
+    "headers": {
+      "content-type": "application/json"
+    },
+    "status": 200
+  }
+}

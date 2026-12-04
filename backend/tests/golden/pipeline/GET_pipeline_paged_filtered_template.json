@@ -1,0 +1,133 @@
+{
+  "mode": "structural",
+  "request": {
+    "headers": {
+      "Authorization": "<AUTH>"
+    },
+    "method": "GET",
+    "path": "/api/pipeline/0/10?filteredTemplate=found.mia_request_again"
+  },
+  "response": {
+    "body": {
+      "pages": 8,
+      "pipelines": {
+        "pipes": [
+          {
+            "creatorName": "admin",
+            "date": "<TS>",
+            "description": "test",
+            "id": "<ID>",
+            "isDebug": false,
+            "logfilePath": "/home/lost/data/1/logs/pipes/p-330.log",
+            "name": "test",
+            "progress": "<REDACTED>",
+            "templateName": "found.mia_request_again"
+          },
+          {
+            "creatorName": "admin",
+            "date": "<TS>",
+            "description": "in",
+            "id": "<ID>",
+            "isDebug": false,
+            "logfilePath": "/home/lost/data/1/logs/pipes/p-329.log",
+            "name": "testin",
+            "progress": "<REDACTED>",
+            "templateName": "found.mia_request_again"
+          },
+          {
+            "creatorName": "admin",
+            "date": "<TS>",
+            "description": "test",
+            "id": "<ID>",
+            "isDebug": false,
+            "logfilePath": "/home/lost/data/1/logs/pipes/p-325.log",
+            "name": "55 test req again",
+            "progress": "<REDACTED>",
+            "templateName": "found.mia_request_again"
+          },
+          {
+            "creatorName": "admin",
+            "date": "<TS>",
+            "description": "test",
+            "id": "<ID>",
+            "isDebug": false,
+            "logfilePath": "/home/lost/data/1/logs/pipes/p-323.log",
+            "name": "test imglbl 1 recreate",
+            "progress": "<REDACTED>",
+            "templateName": "found.mia_request_again"
+          },
+          {
+            "creatorName": "admin",
+            "date": "<TS>",
+            "description": "test",
+            "id": "<ID>",
+            "isDebug": false,
+            "logfilePath": "/home/lost/data/1/logs/pipes/p-321.log",
+            "name": "test imagebased mia req again1",
+            "progress": "<REDACTED>",
+            "templateName": "found.mia_request_again"
+          },
+          {
+            "creatorName": "admin",
+            "date": "<TS>",
+            "description": "test",
+            "id": "<ID>",
+            "isDebug": false,
+            "logfilePath": "/home/lost/data/1/logs/pipes/p-318.log",
+            "name": "test",
+            "progress": "<REDACTED>",
+            "templateName": "found.mia_request_again"
+          },
+          {
+            "creatorName": "admin",
+            "date": "<TS>",
+            "description": "test",
+            "id": "<ID>",
+            "isDebug": false,
+            "logfilePath": "/home/lost/data/1/logs/pipes/p-317.log",
+            "name": "test c1",
+            "progress": "<REDACTED>",
+            "templateName": "found.mia_request_again"
+          },
+          {
+            "creatorName": "admin",
+            "date": "<TS>",
+            "description": "test",
+            "id": "<ID>",
+            "isDebug": false,
+            "logfilePath": "/home/lost/data/1/logs/pipes/p-316.log",
+            "name": "test2",
+            "progress": "<REDACTED>",
+            "templateName": "found.mia_request_again"
+          },
+          {
+            "creatorName": "admin",
+            "date": "<TS>",
+            "description": "test",
+            "id": "<ID>",
+            "isDebug": false,
+            "logfilePath": "/home/lost/data/1/logs/pipes/p-315.log",
+            "name": "test review 123 ( image/anno)",
+            "progress": "<REDACTED>",
+            "templateName": "found.mia_request_again"
+          },
+          {
+            "creatorName": "admin",
+            "date": "<TS>",
+            "description": "test",
+            "id": "<ID>",
+            "isDebug": false,
+            "logfilePath": "/home/lost/data/1/logs/pipes/p-314.log",
+            "name": "test333",
+            "progress": "<REDACTED>",
+            "templateName": "found.mia_request_again"
+          }
+        ]
+      }
+    },
+    "headers": {
+      "content-type": "application/json"
+    },
+    "status": 200
+  }
+}

@@ -75,9 +75,12 @@ class PipelineCoordination:
         """All pipelines. Delegates to PipelineBusiness.get_pipelines."""
         return self._business.get_pipelines(user)
 
-    def get_pipelines_paged(self, user, page_index: int, page_size: int) -> dict:
+    def get_pipelines_paged(self, user, page_index: int, page_size: int,
+                             filtered_name: str | None = None, filtered_id: int | None = None,
+                             filtered_states: list[int] | None = None,
+                             filtered_template: str | None = None) -> dict:
         """Paged pipelines. Delegates to PipelineBusiness.get_pipelines_paged."""
-        return self._business.get_pipelines_paged(user, page_index, page_size)
+        return self._business.get_pipelines_paged(user, page_index, page_size, filtered_name, filtered_id, filtered_states, filtered_template)
 
     def get_pipeline(self, user, pipeline_id: int):
         """One pipeline. Delegates to PipelineBusiness.get_pipeline."""

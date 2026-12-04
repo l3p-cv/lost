@@ -23,7 +23,7 @@ Routes:
 """
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, File, Request, UploadFile
+from fastapi import APIRouter, Depends, File, Request, UploadFile, Query
 from fastapi.responses import Response
 from pydantic import BaseModel
 
@@ -288,11 +288,15 @@ def get_pipelines(
 def get_pipelines_paged(
     page_index: int,
     page_size: int,
+    filtered_name: str | None = Query(None, alias="filteredName", description="Name filter"),
+    filtered_id: int | None = Query(None, alias="filteredId", description="Pipeline id filter"),
+    filtered_states: list[int] | None = Query(None, alias="filteredStates", description="State filter"),
+    filtered_template: str | None = Query(None, alias="filteredTemplate", description="Template filter"),
     user: DBUser = Depends(require_role(roles.DESIGNER)),
     coord: PipelineCoordination = Depends(get_pipeline_coordination),
 ):
     """Get all pipelines paged."""
-    return coord.get_pipelines_paged(user, page_index, page_size)
+    return coord.get_pipelines_paged(user, page_index, page_size, filtered_name, filtered_id, filtered_states, filtered_template)
 
 
 @router.get("/{pipeline_id}")

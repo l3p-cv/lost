@@ -1,6 +1,7 @@
 """Pipeline namespace request specs for golden-snapshot testing.
 
-19 routes: 9 active (8 GETs + 1 POST review), 10 skipped (mutations + imports + binary export).
+25 specs: 15 active (14 GETs + 1 POST review; incl. 6 filtered paged-list variants),
+10 skipped (mutations + imports + binary export).
 
 Self-contained: uses compare_test_sia_pipe + compare_test_sia annotask (created by init_test_data.py).
 No new init_test_data.py additions needed.
@@ -8,11 +9,13 @@ No new init_test_data.py additions needed.
 
 from __future__ import annotations
 
-from tests.helpers.recorder import RequestSpec
-from tests.helpers.specs import RouteSpec
-from tests.compare.migration_status import target_for
+import json
 from datetime import datetime
+
+from tests.compare.migration_status import target_for
+from tests.helpers.recorder import RequestSpec
 from tests.helpers.seed import TEST_PREFIX, cleanup_test_user, unique_suffix
+from tests.helpers.specs import RouteSpec
 
 _TARGET = target_for("pipeline")
 
@@ -62,6 +65,25 @@ def _cleanup_roleless_user(dbm, context) -> None:
     if "user_obj" in context:
         cleanup_test_user(dbm, context["user_obj"])
 
+
+def _setup_filter_context(dbm):
+    """Resolve compare_test_sia_pipe id + its template's namespaced name for filter specs."""
+    from lost.db import model
+    from tests.helpers.lookups import get_test_sia_pipe_id
+
+    pipe_id = get_test_sia_pipe_id(dbm)
+    if pipe_id is None:
+        return {"skip": True}
+    dbm.session.rollback()  # repeatable-read trap: rollback before by-id lookup
+    pipe = dbm.session.query(model.Pipe).filter_by(idx=pipe_id).first()
+    template_name = None
+    if pipe is not None and pipe.pipe_template_id is not None:
+        tpl = dbm.session.query(model.PipeTemplate).filter_by(idx=pipe.pipe_template_id).first()
+        if tpl is not None and tpl.json_template:
+            template_name = json.loads(tpl.json_template).get("name")
+    return {"pipe_id": pipe_id, "template_name": template_name, "skip": template_name is None}
+
+
 def get_pipeline_specs() -> list[RouteSpec]:
     specs: list[RouteSpec] = []
 
@@ -93,6 +115,63 @@ def get_pipeline_specs() -> list[RouteSpec]:
         name="GET_pipeline_paged",
         request=RequestSpec(method="GET", path="/api/pipeline/0/10", mode="structural"),
         target=_TARGET
+    ))
+
+    # 4a. GET /api/pipeline/0/10?filteredName=… — paged list filtered by name
+    specs.append(RouteSpec(
+        name="GET_pipeline_paged_filtered_name",
+        request=RequestSpec(
+            method="GET", path="/api/pipeline/0/10?filteredName=compare_test_sia", mode="structural",
+        ),
+        target=_TARGET,
+    ))
+    # 4b. GET /api/pipeline/0/10?filteredStates=5 — paged list filtered by state (PAUSED)
+
+    specs.append(RouteSpec(
+        name="GET_pipeline_paged_filtered_states",
+        request=RequestSpec(
+            method="GET", path="/api/pipeline/0/10?filteredStates=5", mode="structural",
+        ),
+        target=_TARGET,
+    ))
+
+    # 4c. GET /api/pipeline/0/10?filteredId={pipe_id} — paged list filtered by exact id
+    specs.append(RouteSpec(
+        name="GET_pipeline_paged_filtered_id",
+        request=RequestSpec(
+            method="GET", path="/api/pipeline/0/10?filteredId={pipe_id}", mode="structural",
+        ),
+        target=_TARGET,
+        setup=_setup_filter_context,
+    ))
+
+    # 4d. GET /api/pipeline/0/10?filteredTemplate={template_name} — paged list filtered by template
+    specs.append(RouteSpec(
+        name="GET_pipeline_paged_filtered_template",
+        request=RequestSpec(
+            method="GET", path="/api/pipeline/0/10?filteredTemplate={template_name}", mode="structural",
+        ),
+        target=_TARGET,
+        setup=_setup_filter_context,
+    ))
+
+    # 4e. GET /api/pipeline/0/10?filteredId=999999 — nonexistent id → deterministic empty page
+    specs.append(RouteSpec(
+        name="GET_pipeline_paged_filtered_id_not_found",
+        request=RequestSpec(method="GET", path="/api/pipeline/0/10?filteredId=999999", mode="exact"),
+        target=_TARGET,
+        # no setup/cleanup — read-only, deterministic: {"pipelines": {"pipes": []}, "pages": 0}
+    ))
+    # 4f. GET /api/pipeline/0/10?filteredName=…&filteredStates=5 — combined filters
+
+    specs.append(RouteSpec(
+        name="GET_pipeline_paged_filtered_combined",
+        request=RequestSpec(
+            method="GET",
+            path="/api/pipeline/0/10?filteredName=compare_test_sia&filteredStates=5",
+            mode="structural",
+        ),
+        target=_TARGET,
     ))
 
     # 5. GET /api/pipeline/project/all — list all projects

@@ -1,4 +1,5 @@
 import datetime
+import json
 from typing import Optional
 
 import sqlalchemy
@@ -179,18 +180,40 @@ class DBMan:
         """
         return self.session.query(model.Pipe).all()
 
-    def get_pipelines_paged(self, group_ids, page_index, page_size):
+    def _get_pipe_template_ids_by_name(self, template_name: str) -> list[int]:
+        """Resolve pipe template ids by their namespaced name ("group.name") from json_template."""
+        templates = self.session.query(model.PipeTemplate).all()
+        return [
+            t.idx
+            for t in templates
+            if t.json_template and json.loads(t.json_template).get("name") == template_name
+        ]
+
+    def get_pipelines_paged(self, group_ids, page_index, page_size, filtered_name=None, filtered_id=None, filtered_states=None, filtered_template=None):
         """Returns a page of all pipelines and the total number of pages
 
         Args:
             group_ids [int]: IDs of groups
             page_index (int): Zero-based page-index
             page_size (int): entries per page
+            filtered_name (str): Name filter for pipelines
+            filtered_id (int): Pipeline id filter
+            filtered_states (list): State filter for pipelines
+            filtered_template (str): Template filter for pipelines
         """
         # get everything
         query = self.session.query(model.Pipe).filter(
             model.Pipe.group_id.in_(group_ids) & (model.Pipe.state != state.Pipe.DELETED)
         )
+        if filtered_name is not None:
+            query = query.filter(model.Pipe.name.like(f"%{filtered_name}%"))
+        if filtered_id is not None:
+            query = query.filter(model.Pipe.idx == filtered_id)
+        if filtered_states:
+            query = query.filter(model.Pipe.state.in_(filtered_states))
+        if filtered_template is not None:
+            template_ids = self._get_pipe_template_ids_by_name(filtered_template)
+            query = query.filter(model.Pipe.pipe_template_id.in_(template_ids))
         # get page
         pipe_page = (query.order_by(model.Pipe.timestamp.desc()).limit(page_size).offset(page_index * page_size)).all()
         # total pages
